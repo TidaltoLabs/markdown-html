@@ -30,6 +30,7 @@ try {
       } from "@tidaltolabs/markdown-html";
       import { compileScopedStyle } from "@tidaltolabs/markdown-html/css";
       import { stripGitHubColorSchemeFragment } from "@tidaltolabs/markdown-html/assets";
+      import { DOCX_HTML_SNAPSHOT_FENCE_LANG, prepareMarkdownForDocxHtml } from "@tidaltolabs/markdown-html/docx";
 
       const md = new MarkdownIt({ html: true }).use(markdownItHtml);
       const source = [
@@ -55,6 +56,9 @@ try {
       assert.equal(stripGitHubColorSchemeFragment("a.png#gh-light-mode-only"), "a.png");
       assert.deepEqual(extractHtmlImageSourcesFromMarkdown(source), ["assets/logo.png"]);
       assert.equal(stripHtmlToPlainText("<span>核心</span> &amp; 架构"), "核心 & 架构");
+      const docxPrepared = prepareMarkdownForDocxHtml(source);
+      assert.equal(docxPrepared.snapshotBlocks.length, 1);
+      assert.ok(docxPrepared.pandocMarkdown.includes(DOCX_HTML_SNAPSHOT_FENCE_LANG));
 
       const stylesPath = new URL(import.meta.resolve("@tidaltolabs/markdown-html/styles.css"));
       const stylesCss = readFileSync(stylesPath, "utf8");

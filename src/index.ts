@@ -51,3 +51,12 @@ export {
   type ExtractHtmlImageSourcesFromMarkdownOptions
 } from "./assets/index.js";
 export { markdownItHtml, renderMarkdownWithHtml } from "./plugin.js";
+export {
+  DOCX_HTML_SNAPSHOT_FENCE_LANG,
+  prepareMarkdownForDocxHtml,
+  type DocxHtmlMode,
+  type DocxHtmlSnapshotReason,
+  type DocxHtmlSnapshotBlock,
+  type PrepareMarkdownForDocxHtmlOptions,
+  type PreparedDocxHtmlMarkdown
+} from "./docx/index.js";

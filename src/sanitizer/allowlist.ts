@@ -161,7 +161,7 @@ const TAG_ALLOWED_ATTRS: Readonly<Record<string, readonly string[]>> = {
   data: ["value"],
   del: ["cite", "datetime"],
   details: ["open"],
-  div: ["data-md-html-scope", "data-callout"],
+  div: ["data-md-html-scope", "data-callout", "data-md-docx-html-snapshot", "data-md-docx-html-alt"],
   figure: ["data-echarts-pending", "data-echarts-protocol"],
   font: ["color", "size", "face"],
   img: ["src", "alt", "title", "width", "height", "loading", "decoding", "data-md-inline-media"],

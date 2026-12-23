@@ -90,6 +90,7 @@
   width: auto;
   max-width: 100%;
   height: auto;
+  max-height: 36px;
   margin: 0;
   vertical-align: middle;
   border: 0;

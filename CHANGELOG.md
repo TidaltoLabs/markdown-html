@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
+### 新增
+
+- 新增 `./docx` 子路径入口（`DOCX_HTML_SNAPSHOT_FENCE_LANG`、`prepareMarkdownForDocxHtml` 与相关类型），提供面向 DOCX 引擎的零 DOM 依赖分层混合 HTML 路由（`"auto" | "snapshot" | "raw-text"`），实现 A/B/C 三类确定性分类、双路严格对齐占位（`docx-html-N`）、单图 `<figure>` 归一化、`<video>`/`<audio>` 降级、`<details>` 展开与含 `<img>` 表格自动升格。
+- `prepareMarkdownForDocxHtml` 新增可选 `snapshotFenceLang`，遇到用户原文中的保留快照围栏语言自动降级改写为 `text` 并写入诊断 `DOCX_HTML_SNAPSHOT_FENCE_ESCAPED`，彻底防御伪造快照围栏注入。
+- `src/sanitizer/allowlist.ts` 与 `tree-normalize.ts` 新增并严格校验 `data-md-docx-html-snapshot`（仅匹配 `/^docx-html-\d+$/u`）与 `data-md-docx-html-alt`。
+- 徽章行样式（`styles.css`）新增 `max-height: 36px;` 防异常占位图撑爆布局。
+
+### 修复
+
+- 修复 `extractHtmlImageSourcesFromMarkdown` 粗暴跳过全部 `^(?: {4}|\t)` 缩进行导致 `<table>` / `<picture>` / `<details>` 内 4+ 空格美化缩进图片漏提取的缺陷，改为严格遵循 CommonMark 的 `htmlBlockDepth` + 空行缩进代码块状态追踪。
+- 新增 `tests/docx-routing.test.ts` 与多行缩进 HTML 图片提取门禁单测（7 文件 / 50 测试全绿）。
+
 ## [0.8.2] - 2026-12-23
 
 ### 新增

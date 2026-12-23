@@ -107,10 +107,65 @@ function stripInlineCodeSpans(line: string): string {
   return result;
 }
 
+/** 常见多行 HTML 容器标签（其内部 4 空格/Tab 美化缩进不得被误判为 Markdown 缩进代码块） */
+const MULTILINE_HTML_CONTAINER_TAGS = new Set([
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "td",
+  "th",
+  "div",
+  "section",
+  "article",
+  "figure",
+  "picture",
+  "details",
+  "summary",
+  "ul",
+  "ol",
+  "dl",
+  "blockquote",
+  "aside",
+  "header",
+  "footer",
+  "main",
+  "nav",
+  "center",
+  "p",
+  "form"
+]);
+
+/** 按本行多行 HTML 容器开闭标签计算深度变化（忽略自闭合标签与注释） */
+function updateHtmlBlockDepth(line: string, currentDepth: number): number {
+  const withoutComments = line.replace(/<!--[\s\S]*?-->/gu, "");
+  const tagPattern = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*?(\/?)>/gu;
+  let depth = currentDepth;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(withoutComments)) !== null) {
+    const isClose = match[1] === "/";
+    const tag = (match[2] ?? "").toLowerCase();
+    const isSelfClosing = match[3] === "/";
+    if (!MULTILINE_HTML_CONTAINER_TAGS.has(tag) || isSelfClosing) {
+      continue;
+    }
+    if (isClose) {
+      depth = Math.max(0, depth - 1);
+    } else {
+      depth += 1;
+    }
+  }
+  return depth;
+}
+
 /**
  * 从完整 Markdown 文档中提取有效 HTML 图片与视频海报资源引用。
  * 先按 CommonMark 围栏规则跳过所有非渲染代码围栏（如 ```` ```html ````、`markdown`、`xml`）
  * 并剥离正文中的行内反引号代码片段，再提取正文原生 HTML 与显式渲染围栏中的资源地址。
+ *
+ * 缩进代码块判定严格遵循 CommonMark：仅在 `htmlBlockDepth === 0` 且紧随空行或延续缩进代码块时跳过，
+ * 确保 `<table>` / `<picture>` / `<details>` 等多行 HTML 块内 4 空格美化缩进的 `<img>` / `<source>` 绝不漏提。
  *
  * @param markdown 原始 Markdown 文档
  * @param options 色彩模式、哈希保留与围栏策略选项
@@ -137,6 +192,9 @@ export function extractHtmlImageSourcesFromMarkdown(
   const htmlFragments: string[] = [];
   let activeFence: (CommonMarkFenceState & { renderHtml: boolean }) | null = null;
   let fenceBuffer: string[] = [];
+  let htmlBlockDepth = 0;
+  let prevLineBlank = true;
+  let inIndentedCodeBlock = false;
 
   for (const line of lines) {
     if (activeFence) {
@@ -146,6 +204,7 @@ export function extractHtmlImageSourcesFromMarkdown(
         }
         activeFence = null;
         fenceBuffer = [];
+        prevLineBlank = true;
         continue;
       }
       if (activeFence.renderHtml) {
@@ -162,15 +221,28 @@ export function extractHtmlImageSourcesFromMarkdown(
         renderHtml: shouldRenderHtmlFence(fenceInfo, fencedMode)
       };
       fenceBuffer = [];
+      inIndentedCodeBlock = false;
+      prevLineBlank = false;
       continue;
     }
 
-    // 缩进代码块（4 空格或 Tab 开头）同样视为代码，不误提取图片
-    if (/^(?: {4}|\t)/u.test(line)) {
+    if (!line.trim()) {
+      prevLineBlank = true;
       continue;
     }
 
-    htmlFragments.push(stripInlineCodeSpans(line));
+    const isIndented = /^(?: {4}|\t)/u.test(line);
+    if (isIndented && htmlBlockDepth === 0 && (inIndentedCodeBlock || prevLineBlank)) {
+      inIndentedCodeBlock = true;
+      prevLineBlank = false;
+      continue;
+    }
+
+    inIndentedCodeBlock = false;
+    prevLineBlank = false;
+    const strippedLine = stripInlineCodeSpans(line);
+    htmlBlockDepth = updateHtmlBlockDepth(strippedLine, htmlBlockDepth);
+    htmlFragments.push(strippedLine);
   }
 
   if (activeFence?.renderHtml && fenceBuffer.length > 0) {

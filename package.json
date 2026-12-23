@@ -1,6 +1,6 @@
 {
   "name": "@tidaltolabs/markdown-html",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "description": "面向 Markdown 与 GitHub README 的安全 HTML 解析、混合嵌套规整、CSS 语义合并与 Scoped 样式引擎",
   "license": "Apache-2.0",
   "author": "TidaltoLabs",
@@ -41,6 +41,10 @@
     "./assets": {
       "types": "./dist/assets/index.d.ts",
       "import": "./dist/assets/index.js"
+    },
+    "./docx": {
+      "types": "./dist/docx/index.d.ts",
+      "import": "./dist/docx/index.js"
     },
     "./styles.css": "./dist/styles.css"
   },

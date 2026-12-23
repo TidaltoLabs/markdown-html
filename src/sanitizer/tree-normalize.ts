@@ -476,6 +476,22 @@ function sanitizeElementAttributes(el: ElementNode, tag: string, ctx: NormalizeC
       continue;
     }
 
+    if (name === "data-md-docx-html-snapshot") {
+      const trimmed = rawVal.trim();
+      if (/^docx-html-\d+$/u.test(trimmed)) {
+        nextAttrs.push({ name: "data-md-docx-html-snapshot", value: trimmed });
+      }
+      continue;
+    }
+
+    if (name === "data-md-docx-html-alt") {
+      const cleaned = rawVal.replace(/[\u0000-\u001f\u007f]+/gu, " ").trim().slice(0, 300);
+      if (cleaned) {
+        nextAttrs.push({ name: "data-md-docx-html-alt", value: cleaned });
+      }
+      continue;
+    }
+
     if (name === "target") {
       const normalized = rawVal.trim().toLowerCase();
       if (normalized === "_blank" || normalized === "_self") {

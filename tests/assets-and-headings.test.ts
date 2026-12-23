@@ -86,6 +86,49 @@ describe("资产抽取回写、标题纯文本剥离与扩展白名单", () => {
     ]);
   });
 
+  it("extractHtmlImageSourcesFromMarkdown 完整提取 table/picture/details 内 4+ 空格与 Tab 缩进图片", () => {
+    const md = [
+      "    <img src=\"assets/real-indented-code.png\">",
+      "",
+      "<table>",
+      "  <tr>",
+      "    <td><img src=\"assets/table-4sp-a.png\" alt=\"A\"></td>",
+      "      <td><img src=\"assets/table-6sp-b.png\" alt=\"B\"></td>",
+      "\t\t<td><img src=\"assets/table-tab-c.png\" alt=\"C\"></td>",
+      "  </tr>",
+      "</table>",
+      "",
+      "<picture>",
+      "    <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/pic-light.png 1x\">",
+      "    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/pic-dark.png 1x\">",
+      "    <img src=\"assets/pic-fallback.png\" alt=\"Fallback\">",
+      "</picture>",
+      "",
+      "<details>",
+      "  <summary>嵌套表格</summary>",
+      "  <table>",
+      "    <tr>",
+      "        <td><img src=\"assets/nested-8sp.png\" alt=\"N\"></td>",
+      "    </tr>",
+      "  </table>",
+      "</details>",
+      "",
+      "    <img src=\"assets/after-blank-indented-code.png\">"
+    ].join("\n");
+
+    const light = extractHtmlImageSourcesFromMarkdown(md, { colorScheme: "light" });
+    expect(light).toEqual([
+      "assets/table-4sp-a.png",
+      "assets/table-6sp-b.png",
+      "assets/table-tab-c.png",
+      "assets/pic-light.png",
+      "assets/nested-8sp.png"
+    ]);
+    expect(light).not.toContain("assets/real-indented-code.png");
+    expect(light).not.toContain("assets/after-blank-indented-code.png");
+    expect(light).not.toContain("assets/pic-dark.png");
+  });
+
   it("stripHtmlToPlainText 干净剥离标题内联 HTML 并解码实体", () => {
     expect(
       stripHtmlToPlainText('<span style="color:#c0392b">核心</span> &amp; 架构 <sub>v2</sub>')
