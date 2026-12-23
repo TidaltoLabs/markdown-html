@@ -1,0 +1,3 @@
+# 放行自家 @tidaltolabs/* 生态包的锁步连续发布，其他三方依赖继续受默认供应链冷却策略约束。
+minimumReleaseAgeExclude:
+  - '@tidaltolabs/*'

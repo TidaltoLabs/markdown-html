@@ -1,0 +1,225 @@
+/**
+ * `@tidaltolabs/markdown-html` 归一化与基底样式表。
+ *
+ * 严格限定在 `:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"])` 文档容器作用域内（兼容 Paged.js 第 2..N 页），
+ * 绝不污染 `.md-ui-root` 产品外壳。
+ * 表现属性规则不使用 `!important`，确保内联 `style` 与内层子元素就近覆盖始终生效。
+ */
+
+/* 表格/块级低优先级 data-align 兜底（置于 [align] 之前，确保 style > align > data-align） */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [data-align="left"] {
+  text-align: left;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [data-align="center"] {
+  text-align: center;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [data-align="right"] {
+  text-align: right;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [data-align="justify"] {
+  text-align: justify;
+}
+
+/* 表现属性归一化层（修补 Presentational Hints 0-0-0 特异性弱于主题默认的问题） */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [align="center"] {
+  text-align: center;
+  text-indent: 0;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [align="left"] {
+  text-align: left;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [align="right"] {
+  text-align: right;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [align="justify"] {
+  text-align: justify;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) div[align="center"] > :is(h1, h2, h3, h4, h5, h6, p) {
+  text-align: center;
+  text-indent: 0;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) div[align="center"] > img,
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) p[align="center"] > img {
+  margin-inline: auto;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [valign="top"] {
+  vertical-align: top;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [valign="middle"] {
+  vertical-align: middle;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [valign="bottom"] {
+  vertical-align: bottom;
+}
+
+/* GitHub README 徽章行保护：保持行内横向排列，禁止被主题拉伸或强制竖排 */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block: 10px;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-badge-row[align="center"],
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [align="center"] .md-html-badge-row {
+  justify-content: center;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-badge-row a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  border-bottom: none;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) img[data-md-inline-media="badge"],
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-badge-row img {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  vertical-align: middle;
+  border: 0;
+}
+
+/* 显式渲染围栏容器（.md-html-block）与防主题颜色穿透保护 */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-block {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-block: 1em;
+  overflow-x: auto;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-block :is(strong, b, em, i, p, h1, h2, h3, h4, h5, h6, small, sub, sup) {
+  color: inherit;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-block img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* 居中锚点导航链接原子折行，避免“工程文档”等短词被拆到两行 */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) [align="center"] > p > a {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* 双栏/多栏 HTML 布局表防裁切与表内长代码安全断词 */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) table {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) :is(th, td) {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) :is(th, td) code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) table img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* details / summary 交互与打印友好样式 */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) details {
+  margin-block: 0.9em;
+  padding: 0.65em 0.95em;
+  border: 1px solid rgba(100, 116, 139, 0.28);
+  border-radius: 6px;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) details[open] > summary {
+  margin-bottom: 0.65em;
+}
+
+/* 常见安全行内语义元素与已剥离 href 的裸 <a> 视觉收敛 */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) a:not([href]) {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: none;
+  cursor: text;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) kbd {
+  display: inline-block;
+  padding: 0.1em 0.42em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  line-height: 1.3;
+  color: #24292f;
+  background-color: #f6f8fa;
+  border: 1px solid rgba(175, 184, 193, 0.45);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) mark {
+  padding: 0.05em 0.25em;
+  color: inherit;
+  background-color: rgba(254, 240, 138, 0.65);
+  border-radius: 3px;
+}
+
+/* 不可打印富媒体（video / audio）静态降级卡片 */
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-media-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-block: 1em;
+  padding: 12px;
+  border: 1px dashed rgba(100, 116, 139, 0.45);
+  border-radius: 6px;
+  background-color: rgba(241, 245, 249, 0.55);
+  text-align: center;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-media-fallback__poster {
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: 4px;
+}
+
+:is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-media-fallback > figcaption {
+  font-size: 0.875em;
+  color: #475569;
+}
+
+@media print {
+  :is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-block,
+  :is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) .md-html-media-fallback {
+    overflow: visible;
+    break-inside: avoid-page;
+  }
+
+  :is(#write, [data-md-html-root], [data-paging-document], [data-id="write"]) details {
+    break-inside: auto;
+  }
+}

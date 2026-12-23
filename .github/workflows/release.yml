@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      publish_target:
+        description: 'Manual publish target'
+        required: true
+        default: 'dry-run'
+        type: choice
+        options:
+          - dry-run
+          - npm
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Verify and pack release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+      - name: Check annotated release tag and CHANGELOG
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          test "$(git cat-file -t "$GITHUB_REF")" = tag
+          git merge-base --is-ancestor "HEAD" origin/main
+          mkdir -p "$RUNNER_TEMP/markdown-html-release"
+          node .github/scripts/release-check.mjs "$GITHUB_REF_NAME" "$RUNNER_TEMP/markdown-html-release/release-notes.md"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run verify
+      - name: Pack and smoke test the npm tarball
+        run: |
+          mkdir -p "$RUNNER_TEMP/markdown-html-release"
+          pnpm pack --out "$RUNNER_TEMP/markdown-html-release/markdown-html.tgz"
+          node .github/scripts/check-tarball.mjs "$RUNNER_TEMP/markdown-html-release/markdown-html.tgz"
+          shasum -a 512 "$RUNNER_TEMP/markdown-html-release/markdown-html.tgz" > "$RUNNER_TEMP/markdown-html-release/SHA512SUMS.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: markdown-html-${{ github.ref_name }}
+          path: ${{ runner.temp }}/markdown-html-release/
+          if-no-files-found: error
+
+  publish-npm:
+    name: Publish to npm (OIDC Trusted Publishing)
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_target == 'npm')
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@tidaltolabs/markdown-html
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm install -g npm@latest
+      - uses: actions/download-artifact@v8
+        with:
+          name: markdown-html-${{ github.ref_name }}
+          path: release
+      - name: Publish tarball via npm Trusted Publishing (OIDC)
+        run: |
+          npm --version
+          node --input-type=module - <<'NODE'
+          import { execFileSync, spawnSync } from "node:child_process";
+          import { readdirSync } from "node:fs";
+          import { join } from "node:path";
+
+          const dir = join(process.cwd(), "release");
+          const files = readdirSync(dir).filter((f) => f.endsWith(".tgz")).sort();
+          if (files.length !== 1) {
+            throw new Error(`预期 1 个 .tgz 产物，实际发现 ${files.length} 个`);
+          }
+          const tgzPath = join(dir, files[0]);
+          const manifest = JSON.parse(execFileSync("tar", ["-xOf", tgzPath, "package/package.json"], { encoding: "utf8" }));
+          const spec = `${manifest.name}@${manifest.version}`;
+          const exists = spawnSync("npm", ["view", spec, "version"], { stdio: "ignore" });
+          if (exists.status === 0) {
+            console.log(`Skip ${spec} (already published on npm)`);
+            process.exit(0);
+          }
+          const first = spawnSync("npm", ["publish", tgzPath, "--access", "public", "--provenance"], { encoding: "utf8" });
+          process.stdout.write(first.stdout ?? "");
+          process.stderr.write(first.stderr ?? "");
+          if (first.status === 0) process.exit(0);
+          const combined = `${first.stdout ?? ""}\n${first.stderr ?? ""}`;
+          if (combined.includes("TLOG_CREATE_ENTRY_ERROR")) {
+            console.log("Rekor transparency log 5xx detected; falling back to OIDC publish without provenance...");
+            const retry = spawnSync("npm", ["publish", tgzPath, "--access", "public", "--no-provenance"], {
+              stdio: "inherit",
+              env: { ...process.env, NPM_CONFIG_PROVENANCE: "false" },
+            });
+            process.exit(retry.status ?? 1);
+          }
+          process.exit(first.status ?? 1);
+          NODE
+
+  github-release:
+    name: Create GitHub Release
+    needs: [package, publish-npm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: markdown-html-${{ github.ref_name }}
+          path: release
+      - name: Create verified GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "markdown-html $GITHUB_REF_NAME" --notes-file release/release-notes.md \
+            release/*.tgz release/SHA512SUMS.txt

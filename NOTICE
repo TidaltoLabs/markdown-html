@@ -1,0 +1,30 @@
+@tidaltolabs/markdown-html
+Copyright 2026 TidaltoLabs
+
+This product includes software developed by TidaltoLabs and contributors.
+
+The original project code and documentation are licensed under the Apache
+License, Version 2.0 (see LICENSE).
+
+## 第三方依赖
+
+运行时依赖（dependencies）：
+
+- css-tree — MIT License
+- parse5 — MIT License
+
+可选同伴依赖（peerDependencies，由宿主按需安装）：
+
+- markdown-it — MIT License
+
+开发依赖（devDependencies，不进入发布产物）：
+
+- @types/css-tree — MIT License
+- @types/markdown-it — MIT License
+- @types/node — MIT License
+- @vitest/coverage-v8 — MIT License
+- markdown-it — MIT License
+- typescript — Apache License 2.0
+- vitest — MIT License
+
+具体版本以 package.json 与 pnpm-lock.yaml 为准。

@@ -1,0 +1,90 @@
+{
+  "name": "@tidaltolabs/markdown-html",
+  "version": "0.8.2",
+  "description": "面向 Markdown 与 GitHub README 的安全 HTML 解析、混合嵌套规整、CSS 语义合并与 Scoped 样式引擎",
+  "license": "Apache-2.0",
+  "author": "TidaltoLabs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TidaltoLabs/markdown-html.git"
+  },
+  "homepage": "https://github.com/TidaltoLabs/markdown-html#readme",
+  "bugs": {
+    "url": "https://github.com/TidaltoLabs/markdown-html/issues"
+  },
+  "keywords": [
+    "markdown",
+    "html",
+    "sanitize",
+    "scoped-css",
+    "markdown-it",
+    "github-readme",
+    "parse5",
+    "css-tree",
+    "tidaltolabs"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./dist/styles.css"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./css": {
+      "types": "./dist/css/index.d.ts",
+      "import": "./dist/css/index.js"
+    },
+    "./assets": {
+      "types": "./dist/assets/index.d.ts",
+      "import": "./dist/assets/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "packageManager": "pnpm@11.5.0",
+  "scripts": {
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs=>fs.copyFileSync('src/styles/html-base.css','dist/styles.css'))\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "verify": "pnpm run typecheck && pnpm run test:coverage && pnpm run build",
+    "check": "pnpm run verify"
+  },
+  "dependencies": {
+    "css-tree": "^3.2.1",
+    "parse5": "^8.1.1"
+  },
+  "peerDependencies": {
+    "markdown-it": ">=14.0.0"
+  },
+  "peerDependenciesMeta": {
+    "markdown-it": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/css-tree": "^3.2.0",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^24.10.1",
+    "@vitest/coverage-v8": "^4.1.12",
+    "markdown-it": "^14.3.3",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

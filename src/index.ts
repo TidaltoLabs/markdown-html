@@ -1,0 +1,53 @@
+/**
+ * `@tidaltolabs/markdown-html` 主入口导出。
+ */
+export type {
+  HtmlRawMode,
+  HtmlFencedMode,
+  HtmlColorScheme,
+  HtmlDetailsMode,
+  HtmlRenderPolicy,
+  PartialHtmlRenderPolicy,
+  HtmlSanitizeExtension,
+  HtmlDiagnosticSeverity,
+  HtmlDiagnostic,
+  ParsedHtmlFenceInfo,
+  SanitizeHtmlOptions,
+  SanitizeHtmlResult,
+  MarkdownItHtmlOptions,
+  RenderMarkdownWithHtmlResult
+} from "./types.js";
+export {
+  DEFAULT_HTML_RENDER_POLICY,
+  STRICT_PLAIN_HTML_POLICY,
+  normalizeHtmlRenderPolicy
+} from "./policy.js";
+export {
+  parseFenceOpen,
+  isFenceClose,
+  parseHtmlFenceInfo,
+  shouldRenderHtmlFence,
+  type CommonMarkFenceState
+} from "./fence-scanner.js";
+export { preprocessMixedHtmlMarkdown } from "./mixed-preprocessor.js";
+export {
+  sanitizeHtmlFragment,
+  stripHtmlToPlainText,
+  DEFAULT_ALLOWED_HTML_TAGS,
+  DEFAULT_ALLOWED_SVG_TAGS,
+  DROP_CONTENT_FORBIDDEN_TAGS,
+  buildSanitizeAllowlist,
+  isAllowedAttribute,
+  isSafeLinkUrl,
+  isSafeMediaUrl,
+  isSafeSvgHref,
+  type CompiledSanitizeAllowlist
+} from "./sanitizer/index.js";
+export {
+  extractHtmlImageSourcesFromMarkdown,
+  extractHtmlImageSources,
+  rewriteHtmlImageSources,
+  type ExtractHtmlImageSourcesOptions,
+  type ExtractHtmlImageSourcesFromMarkdownOptions
+} from "./assets/index.js";
+export { markdownItHtml, renderMarkdownWithHtml } from "./plugin.js";
