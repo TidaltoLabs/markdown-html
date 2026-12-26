@@ -104,6 +104,7 @@ export interface NormalizeContext {
   ids: Set<string>;
   diagnostics: HtmlDiagnostic[];
   renderInlineMarkdown?: ((text: string) => string) | undefined;
+  inlineMarkdownRanges?: ReadonlyArray<readonly [number, number]> | undefined;
   inExplicitHtmlBlock: boolean;
   scopeId?: string | undefined;
   inAnchor: boolean;
@@ -592,6 +593,28 @@ function mightContainInlineMarkdown(text: string): boolean {
   return /(?:\*\*|~~|`[^`\n]+`|\[[^\]]+\]\([^)]+\)|\*[^*\s])/u.test(text);
 }
 
+/** 二分判断 `[startOffset, endOffset)` 是否完整落入互不重叠有序 `[start, end)` 区间集合 */
+function isSpanWithinRanges(
+  ranges: ReadonlyArray<readonly [number, number]>,
+  startOffset: number,
+  endOffset: number
+): boolean {
+  let lo = 0;
+  let hi = ranges.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const range = ranges[mid]!;
+    if (endOffset <= range[0]) {
+      hi = mid - 1;
+    } else if (startOffset >= range[1]) {
+      lo = mid + 1;
+    } else {
+      return startOffset >= range[0] && endOffset <= range[1];
+    }
+  }
+  return false;
+}
+
 /**
  * 递归清洗并规范化子节点数组。
  */
@@ -608,8 +631,14 @@ export function normalizeChildNodes(
     }
 
     if (isText(node)) {
+      const loc = node.sourceCodeLocation;
+      const inAllowedInlineMdRange =
+        !ctx.inlineMarkdownRanges ||
+        (loc != null &&
+          isSpanWithinRanges(ctx.inlineMarkdownRanges, loc.startOffset, loc.endOffset));
       if (
         ctx.renderInlineMarkdown &&
+        inAllowedInlineMdRange &&
         !ctx.skipInlineMarkdown &&
         !ctx.inExplicitHtmlBlock &&
         !ctx.inSvg &&
@@ -618,11 +647,11 @@ export function normalizeChildNodes(
         mightContainInlineMarkdown(node.value)
       ) {
         const rendered = ctx.renderInlineMarkdown(node.value);
-        if (rendered && rendered !== node.value && rendered.includes("<")) {
+        if (rendered && rendered !== node.value) {
           const parsedInline = parse5.parseFragment(rendered);
           const cleanedInline = normalizeChildNodes(
             parsedInline.childNodes,
-            { ...ctx, renderInlineMarkdown: undefined },
+            { ...ctx, renderInlineMarkdown: undefined, inlineMarkdownRanges: undefined },
             depth + 1
           );
           result.push(...cleanedInline);

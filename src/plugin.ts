@@ -99,6 +99,109 @@ export function markdownItHtml(
 }
 
 /**
+ * 渲染 Markdown 并精确记录所有原生 `html_block` token 在输出字符串中的 `[start, end)` 字符区间。
+ * 这样后续仅对来自原生 HTML 块的文本节点执行行内 Markdown 补全，绝不二次解析已由 markdown-it
+ * 解析完毕的段落/标题/列表文本（避免反转义星号与多行公式被二次加粗或产生多余 `<br>`）。
+ */
+function renderMarkdownTrackingHtmlBlocks(
+  md: MarkdownIt,
+  source: string,
+  env: Record<string, unknown>,
+  trackRawHtmlBlocks: boolean
+): { html: string; rawHtmlBlockRanges: Array<[number, number]> } {
+  if (!trackRawHtmlBlocks) {
+    return { html: md.render(source, env), rawHtmlBlockRanges: [] };
+  }
+
+  const hasOwnRender = Object.prototype.hasOwnProperty.call(md.renderer, "render");
+  const prevRendererRender = md.renderer.render;
+  let rawHtmlBlockRanges: Array<[number, number]> = [];
+  let coreBodyHtml = "";
+  let renderDepth = 0;
+
+  md.renderer.render = function trackedRender(tokens, renderOptions, renderEnv) {
+    if (renderDepth > 0) {
+      return prevRendererRender.call(this, tokens, renderOptions, renderEnv);
+    }
+    renderDepth += 1;
+    try {
+      const ranges: Array<[number, number]> = [];
+      let result = "";
+      const rules = this.rules;
+
+      for (let i = 0, len = tokens.length; i < len; i += 1) {
+        const token = tokens[i]!;
+        const type = token.type;
+        const chunk =
+          type === "inline"
+            ? this.renderInline(token.children ?? [], renderOptions, renderEnv)
+            : typeof rules[type] !== "undefined"
+              ? rules[type]!(tokens, i, renderOptions, renderEnv, this)
+              : this.renderToken(tokens, i, renderOptions);
+
+        if (type === "html_block" && chunk.length > 0) {
+          const startOffset = result.length;
+          const endOffset = startOffset + chunk.length;
+          const prev = ranges[ranges.length - 1];
+          if (prev && prev[1] === startOffset) {
+            prev[1] = endOffset;
+          } else {
+            ranges.push([startOffset, endOffset]);
+          }
+        }
+        result += chunk;
+      }
+
+      rawHtmlBlockRanges = ranges;
+      coreBodyHtml = result;
+      return result;
+    } finally {
+      renderDepth -= 1;
+    }
+  };
+
+  let renderedRaw: string;
+  try {
+    renderedRaw = md.render(source, env);
+  } finally {
+    if (hasOwnRender) {
+      md.renderer.render = prevRendererRender;
+    } else {
+      delete (md.renderer as { render?: unknown }).render;
+    }
+  }
+
+  if (renderedRaw !== coreBodyHtml && rawHtmlBlockRanges.length > 0) {
+    const bodyOffset = coreBodyHtml ? renderedRaw.indexOf(coreBodyHtml) : -1;
+    if (bodyOffset > 0) {
+      rawHtmlBlockRanges = rawHtmlBlockRanges.map(([s, e]) => [s + bodyOffset, e + bodyOffset]);
+    } else if (bodyOffset < 0) {
+      rawHtmlBlockRanges = [];
+    }
+  }
+
+  return { html: renderedRaw, rawHtmlBlockRanges };
+}
+
+/** 保留文本节点首尾纯换行符，避免 `breaks: true` 时原生 HTML 容器首尾格式化换行被转为多余 `<br>` */
+function renderInlinePreservingEdgeNewlines(
+  text: string,
+  render: (inner: string) => string
+): string {
+  const match = text.match(/^([\r\n]*)([\s\S]*?)([\r\n]*)$/u);
+  if (!match) {
+    return render(text);
+  }
+  const leading = match[1] ?? "";
+  const inner = match[2] ?? "";
+  const trailing = match[3] ?? "";
+  if (!inner) {
+    return text;
+  }
+  return `${leading}${render(inner)}${trailing}`;
+}
+
+/**
  * 高层一体化安全渲染入口：依次执行混合预处理 → `markdown-it` 渲染 → `parse5` 全局平衡清洗与语义规整。
  *
  * @param markdown 原始 Markdown 文本
@@ -135,8 +238,14 @@ export function renderMarkdownWithHtml(
     __mdHtmlBlockSeq: 0
   };
 
-  // 若启用安全原生 HTML，直接通过 markdown-it 渲染后再经统一 parse5 树清洗与平衡封口
-  const renderedRaw = md.render(preprocessedMarkdown, env);
+  const trackRawHtmlBlocks = policy.allowMarkdownInHtml && policy.rawHtml === "safe";
+  // 若启用安全原生 HTML，通过追踪原生 html_block 偏移再经统一 parse5 树清洗与平衡封口
+  const { html: renderedRaw, rawHtmlBlockRanges } = renderMarkdownTrackingHtmlBlocks(
+    md,
+    preprocessedMarkdown,
+    env,
+    trackRawHtmlBlocks
+  );
   const mergedDiagnostics = env.htmlDiagnostics ?? diagnostics;
 
   if (policy.rawHtml === "off" && policy.fencedHtml === "code") {
@@ -147,21 +256,24 @@ export function renderMarkdownWithHtml(
     };
   }
 
+  const shouldEnableInlineMd = trackRawHtmlBlocks && rawHtmlBlockRanges.length > 0;
   const sanitized = sanitizeHtmlFragment(renderedRaw, {
     policy,
     extension: options.extension,
     imageSourceMap: options.imageSourceMap,
     diagnostics: mergedDiagnostics,
-    renderInlineMarkdown:
-      policy.allowMarkdownInHtml && policy.rawHtml === "safe"
-        ? (text) =>
-            // 传入纯净隔离的 inlineEnv，避免 @mdit/plugin-footnote 等 core rule 读取主渲染 env 重复输出脚注区
-            md.renderInline(text, {
+    inlineMarkdownRanges: shouldEnableInlineMd ? rawHtmlBlockRanges : undefined,
+    renderInlineMarkdown: shouldEnableInlineMd
+      ? (text) =>
+          // 传入纯净隔离的 inlineEnv，避免 @mdit/plugin-footnote 等 core rule 读取主渲染 env 重复输出脚注区
+          renderInlinePreservingEdgeNewlines(text, (inner) =>
+            md.renderInline(inner, {
               htmlPolicy: policy,
               htmlExtension: options.extension,
               imageSourceMap: options.imageSourceMap
             })
-        : undefined
+          )
+      : undefined
   });
 
   if (mergedDiagnostics.length > 0 && options.onDiagnostics) {

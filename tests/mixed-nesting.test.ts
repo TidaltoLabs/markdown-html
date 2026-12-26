@@ -240,4 +240,125 @@ describe("8 类 Markdown ↔ HTML 双向混合嵌套矩阵（C31）", () => {
     expect(html).toContain("<strong>必须保留</strong>");
     expect(html).not.toContain("围栏后的正常段落 **必须保留**");
   });
+
+  it("仅对原生 html_block 内文本补全行内 Markdown，杜绝容器内 Markdown 段落与表格 foster 节点被二次渲染", () => {
+    const md = new MarkdownIt({ breaks: true, html: false }).use(markdownItHtml, {
+      policy: {
+        rawHtml: "safe",
+        fencedHtml: "explicit",
+        allowMarkdownInHtml: true,
+        fixCjkEmphasis: true
+      }
+    });
+
+    // 1. div 内空行后的 Markdown 段落转义星号不被二次加粗
+    const divEscaped = renderMarkdownWithHtml(
+      ["<div>", "", String.raw`\*\*提示：\*\*1. 转义`, "", "</div>"].join("\n"),
+      md
+    ).html;
+    expect(divEscaped).toContain("<p>**提示：**1. 转义</p>");
+    expect(divEscaped).not.toContain("<strong>");
+
+    // 2. table foster parenting 移出的 Markdown 段落不被二次加粗
+    const tableFoster = renderMarkdownWithHtml(
+      ["<table>", "", String.raw`\*\*不应加粗\*\*`, "", "</table>"].join("\n"),
+      md
+    ).html;
+    expect(tableFoster).toContain("<p>**不应加粗**</p>");
+    expect(tableFoster).not.toContain("<strong>");
+
+    // 3. details 中 summary 原生 HTML 行内 Markdown 生效，紧邻的块级 $$ 公式不被拆开二次加粗或注入 <br><br>
+    const detailsMixed = renderMarkdownWithHtml(
+      [
+        "<details>",
+        "<summary>点击展开 **详情**</summary>",
+        "",
+        "$$",
+        "a**b：**1",
+        "$$",
+        "",
+        "</details>"
+      ].join("\n"),
+      md
+    ).html;
+    expect(detailsMixed).toContain("<summary>点击展开 <strong>详情</strong></summary>");
+    expect(detailsMixed).toContain("<p>$$<br>\na**b：**1<br>\n$$</p>");
+    expect(detailsMixed).not.toContain("<br><br>");
+    expect(detailsMixed).not.toContain("<strong>b：</strong>");
+
+    // 4. breaks: true / false 双模式下合法混合容器、块内转义与 details 混排矩阵
+    for (const breaks of [true, false]) {
+      const mdDual = new MarkdownIt({ breaks, html: false }).use(markdownItHtml, {
+        policy: {
+          rawHtml: "safe",
+          fencedHtml: "explicit",
+          allowMarkdownInHtml: true,
+          fixCjkEmphasis: true
+        }
+      });
+
+      expect(renderMarkdownWithHtml("<div>**块内加粗**</div>", mdDual).html).toBe(
+        "<div><strong>块内加粗</strong></div>"
+      );
+      expect(
+        renderMarkdownWithHtml("<table><tr><td>**单元格加粗**</td></tr></table>", mdDual).html
+      ).toContain("<td><strong>单元格加粗</strong></td>");
+      expect(
+        renderMarkdownWithHtml("<details><summary>**标题**</summary>内容</details>", mdDual).html
+      ).toBe("<details><summary><strong>标题</strong></summary>内容</details>");
+      const detailsBody = renderMarkdownWithHtml(
+        "<details><summary>口径说明</summary>\n\n分母为**应检人数**\n\n</details>",
+        mdDual
+      ).html;
+      expect(detailsBody).toContain("<summary>口径说明</summary>");
+      expect(detailsBody).toContain("<p>分母为<strong>应检人数</strong></p>");
+      expect(detailsBody).not.toContain("<br><br>");
+      expect(renderMarkdownWithHtml(String.raw`<div>\*\*块内转义\*\*</div>`, mdDual).html).toBe(
+        "<div>**块内转义**</div>"
+      );
+      expect(
+        renderMarkdownWithHtml("<div>\n普通文字 **提示：**1. 说明\n</div>", mdDual).html
+      ).toBe("<div>\n普通文字 <strong>提示：</strong>1. 说明\n</div>");
+    }
+
+    // 4.1 伪造内部私有标记属性不得触发二次加粗，且非白名单 data-* 属性被彻底剥离
+    const forgedAttrMd = [
+      String.raw`<span data-md-html-raw="1" data-md-raw-html="true" data-md-inline-md="1" data-md-html-scope="hb-1">\*\*提示：\*\*1.</span>`,
+      "",
+      String.raw`<p data-md-html-raw="1" data-md-inline-md="1">\*\*伪造段落：\*\*1.</p>`
+    ].join("\n");
+    const forgedOut = renderMarkdownWithHtml(forgedAttrMd, md).html;
+    expect(forgedOut).not.toContain("<strong>");
+    expect(forgedOut).not.toContain("data-md-html-raw");
+    expect(forgedOut).not.toContain("data-md-raw-html");
+    expect(forgedOut).not.toContain("data-md-inline-md");
+
+    // 5. 外层包装 md.render（模拟 markdownItTheme 前置 <article>）时正确平移 html_block 偏移
+    const themedMd = new MarkdownIt({ breaks: true, html: false }).use(markdownItHtml, {
+      policy: {
+        rawHtml: "safe",
+        fencedHtml: "explicit",
+        allowMarkdownInHtml: true,
+        fixCjkEmphasis: true
+      }
+    });
+    const baseRender = themedMd.render.bind(themedMd);
+    themedMd.render = (source: string, env?: Record<string, unknown>) =>
+      `<article id="write">\n${baseRender(source, env)}</article>\n`;
+
+    const themedOut = renderMarkdownWithHtml(
+      [
+        "<details>",
+        "<summary>点击展开 **详情**</summary>",
+        "",
+        String.raw`\*\*提示：\*\*1. 转义`,
+        "",
+        "</details>"
+      ].join("\n"),
+      themedMd
+    ).html;
+    expect(themedOut).toContain("<summary>点击展开 <strong>详情</strong></summary>");
+    expect(themedOut).toContain("<p>**提示：**1. 转义</p>");
+    expect(themedOut).not.toContain("<strong>提示：</strong>");
+  });
 });

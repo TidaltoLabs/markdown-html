@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-26
+
+### 修复
+- 新增 `html_block` 源码偏移区间追踪（`renderMarkdownTrackingHtmlBlocks`）与可选 `inlineMarkdownRanges` + `parse5` `sourceCodeLocationInfo` 校验，确保 `renderMarkdownWithHtml` 仅对原生 `html_block` 文本节点补全行内 Markdown，彻底杜绝 `markdown-it` 已解析段落中的反斜杠转义（`\*\*`、`\*`、`\[...](...)`、`\``）及 `breaks: true` 下多行 `$$` 公式被二次加粗或产生重复 `<br><br>`。
+- 零 HTML 私有属性注入，天然免疫伪造内部标记属性；独立调用 `sanitizeHtmlFragment(html, { renderInlineMarkdown })` 保持完全向后兼容。
+- 移除原生 `html_block` 文本回填中的 `rendered.includes("<")` 限制，使 `<div>\*\*块内转义\*\*</div>` 正确反转义为字面量 `<div>**块内转义**</div>`；新增 `renderInlinePreservingEdgeNewlines` 避免 `breaks: true` 下原生容器首尾格式化换行产生多余 `<br>`。
+- 补齐 `breaks: true/false` 双模式转义、多行公式、合法混合容器、伪造属性与 `md.render` 外层包装偏移平移回归单测（8 文件 / 57 条全绿）。
+
 ## [0.9.1] - 2026-12-26
 
 ### 新增

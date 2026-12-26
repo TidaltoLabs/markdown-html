@@ -102,6 +102,38 @@ describe("CommonMark §6.2 CJK 强调修复插件（cjkEmphasisPlugin）", () =>
     expect(attrHtmlOff).toContain("**a：**1");
     expect(attrHtmlOff).not.toContain("<strong>");
 
+    // 4.1 精确回归：breaks: true / false 双模式下转义语法与多行块级 $$ 公式不得被二次渲染或注入重复 <br><br>
+    for (const breaks of [true, false]) {
+      const mdDual = new MarkdownIt({ breaks, html: false });
+      mdDual.use(cjkEmphasisPlugin, { enabled: true });
+      mdDual.use(markdownItHtml, {
+        policy: {
+          rawHtml: "safe",
+          fencedHtml: "explicit",
+          allowMarkdownInHtml: true,
+          fixCjkEmphasis: true
+        }
+      });
+      expect(renderMarkdownWithHtml(String.raw`\*\*提示：\*\*1. 转义`, mdDual).html).toBe(
+        "<p>**提示：**1. 转义</p>\n"
+      );
+      expect(renderMarkdownWithHtml(String.raw`\*斜体转义\*`, mdDual).html).toBe(
+        "<p>*斜体转义*</p>\n"
+      );
+      expect(renderMarkdownWithHtml(String.raw`\*\*hello\*\*`, mdDual).html).toBe(
+        "<p>**hello**</p>\n"
+      );
+      expect(renderMarkdownWithHtml(String.raw`\`code\``, mdDual).html).toBe(
+        "<p>`code`</p>\n"
+      );
+      expect(
+        renderMarkdownWithHtml(String.raw`\[非链接\](https://example.com)`, mdDual).html
+      ).toBe("<p>[非链接](https://example.com)</p>\n");
+      expect(renderMarkdownWithHtml("$$\na**b：**1\n$$", mdDual).html).toBe(
+        breaks ? "<p>$$<br>\na**b：**1<br>\n$$</p>\n" : "<p>$$\na**b：**1\n$$</p>\n"
+      );
+    }
+
     // 5. 行内数学公式 $...$ 与 $$...$$（即便未加载 tex 插件也必须保护）
     const inlineMath = mdNoHtml.render("$x = **a：**1 + b$");
     expect(inlineMath).toContain("$x = **a：**1 + b$");

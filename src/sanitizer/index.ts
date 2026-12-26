@@ -34,7 +34,12 @@ export function sanitizeHtmlFragment(
       return `hb-${autoScopeSeq}`;
     });
 
-  const fragment = parse5.parseFragment(html);
+  const needSourceLocations = Boolean(
+    options.renderInlineMarkdown && options.inlineMarkdownRanges
+  );
+  const fragment = needSourceLocations
+    ? parse5.parseFragment(html, { sourceCodeLocationInfo: true })
+    : parse5.parseFragment(html);
   const normalizedChildren = normalizeChildNodes(
     fragment.childNodes,
     {
@@ -44,6 +49,7 @@ export function sanitizeHtmlFragment(
       ids,
       diagnostics,
       renderInlineMarkdown: options.renderInlineMarkdown,
+      inlineMarkdownRanges: options.inlineMarkdownRanges,
       inExplicitHtmlBlock: Boolean(options.inExplicitHtmlBlock),
       scopeId: options.scopeId,
       inAnchor: false,

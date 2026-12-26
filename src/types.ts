@@ -123,6 +123,12 @@ export interface SanitizeHtmlOptions {
   scopeId?: string | undefined;
   /** 可选：受控安全容器文本节点的行内 Markdown 渲染回调（不会在 pre/code/style/svg/textarea/a/.md-html-block 内触发） */
   renderInlineMarkdown?: ((text: string) => string) | undefined;
+  /**
+   * 可选：仅允许对源码字符区间完整落入这些 `[start, end)` 闭开区间（按 `html` 字符串索引）的
+   * 文本节点触发 `renderInlineMarkdown`（例如仅限来自 `markdown-it` `html_block` token 的原生 HTML 文本）。
+   * 未传时保持旧行为，供独立调用 `sanitizeHtmlFragment` 的场景兼容使用。
+   */
+  inlineMarkdownRanges?: ReadonlyArray<readonly [number, number]> | undefined;
   /** 可选：外部诊断收集数组 */
   diagnostics?: HtmlDiagnostic[] | undefined;
   /** 可选：用于 Scoped `<style>` 的自增计数工厂 */
