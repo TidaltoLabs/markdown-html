@@ -31,6 +31,8 @@ export interface HtmlRenderPolicy {
   allowScopedStyle: boolean;
   /** 是否启用安全块级容器内无空行/公共缩进剥离与 `markdown="1|block|span"` 混合解析 */
   allowMarkdownInHtml: boolean;
+  /** 是否修复 CommonMark §6.2 下中文全角标点紧接圈码/数字/汉字导致的强调失效（默认 `true`） */
+  fixCjkEmphasis: boolean;
   /** 允许的 HTML 节点最大嵌套深度（超出展平防 DoS） */
   maxNestingDepth: number;
   /** 单个 Scoped `<style>` 块最大字节数（UTF-8） */
@@ -69,6 +71,24 @@ export interface HtmlDiagnostic {
   property?: string | undefined;
   /** 关联的 HTML 标签名（如有） */
   tag?: string | undefined;
+}
+
+/** HTML/CSS 安全清洗诊断脱敏汇总计数（不含任何敏感原文） */
+export interface HtmlDiagnosticSummary {
+  /** 诊断总条数（含 info / warning / error） */
+  total: number;
+  /** 被拦截的安全或越界项总数（仅统计 warning / error） */
+  blockedTotal: number;
+  /** 按安全类别拆分的拦截计数（五项之和严格等于 `blockedTotal`） */
+  categories: {
+    blockedTags: number;
+    blockedEventAttrs: number;
+    blockedUrls: number;
+    blockedCss: number;
+    otherBlocked: number;
+  };
+  /** 按诊断码聚合的完整计数（含 info 级别） */
+  byCode: Record<string, number>;
 }
 
 /** 解析后的代码围栏元信息（与 `markdown-block-styler` 的 `info-parser` 规则同源） */

@@ -7,6 +7,10 @@
  * - 严格保留并接力 `prevRule`，保证插件顺序无关与安全回退。
  */
 import type MarkdownIt from "markdown-it";
+import {
+  cjkEmphasisPlugin,
+  getRegisteredCjkEmphasisDefault
+} from "./cjk-emphasis.js";
 import { parseHtmlFenceInfo, shouldRenderHtmlFence } from "./fence-scanner.js";
 import { preprocessMixedHtmlMarkdown } from "./mixed-preprocessor.js";
 import { normalizeHtmlRenderPolicy } from "./policy.js";
@@ -40,8 +44,9 @@ export function markdownItHtml(
 ): void {
   const defaultPolicy = normalizeHtmlRenderPolicy(options.policy);
 
-  // 根据默认策略同步更新 markdown-it 的 raw HTML 开关
+  // 根据默认策略同步更新 markdown-it 的 raw HTML 开关并幂等安装 CJK 强调修复规则
   md.set({ html: defaultPolicy.rawHtml === "safe" });
+  cjkEmphasisPlugin(md, { enabled: defaultPolicy.fixCjkEmphasis });
 
   const prevFenceRule = md.renderer.rules.fence?.bind(md.renderer.rules);
   let fallbackBlockCounter = 0;
@@ -108,7 +113,14 @@ export function renderMarkdownWithHtml(
   options: MarkdownItHtmlOptions = {},
   externalEnv?: Record<string, unknown>
 ): RenderMarkdownWithHtmlResult {
-  const policy = normalizeHtmlRenderPolicy(options.policy);
+  const registeredCjkDefault = getRegisteredCjkEmphasisDefault(md);
+  if (registeredCjkDefault === undefined) {
+    cjkEmphasisPlugin(md, { enabled: options.policy?.fixCjkEmphasis ?? true });
+  }
+  const policy = normalizeHtmlRenderPolicy({
+    ...(registeredCjkDefault !== undefined ? { fixCjkEmphasis: registeredCjkDefault } : {}),
+    ...options.policy
+  });
   const preprocessedMarkdown = preprocessMixedHtmlMarkdown(markdown, policy);
   const diagnostics: HtmlDiagnostic[] = [];
   const existingDiagnostics = Array.isArray(externalEnv?.htmlDiagnostics)

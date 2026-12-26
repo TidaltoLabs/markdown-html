@@ -140,6 +140,12 @@ describe("6 层语义级联、CSS 合并与 Scoped style 编译（C32）", () =>
     expect(css).toContain(".md-html-block :is(strong, b, em, i, p, h1, h2, h3, h4, h5, h6, small, sub, sup)");
     expect(css).toContain(":is(th, td) code");
     expect(css).toContain("overflow-wrap: anywhere;");
+    // Paged.js 仅识别 break-inside: avoid，不识别 avoid-page
+    expect(css).not.toContain("avoid-page");
+    expect(css).toContain("break-inside: avoid;");
+    expect(css).toContain("page-break-inside: avoid;");
+    expect(css).toContain("details > summary");
+    expect(css).toContain("break-after: avoid;");
     // 确保 [data-align] 定义在 [align] 之前以维持级联优先级
     expect(css.indexOf('[data-align="right"]')).toBeLessThan(css.indexOf('[align="right"]'));
   });

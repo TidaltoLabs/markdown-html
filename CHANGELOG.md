@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-26
+
+### 新增
+
+- 新增 CommonMark §6.2 CJK 强调定界符修复插件 `cjkEmphasisPlugin`（别名 `markdownItCjkEmphasis`）、`isCjkEmphasisPunctuation` 与策略开关 `HtmlRenderPolicy.fixCjkEmphasis`（默认 `true`）：零 `\u200B` 污染、严格 O(n) 线性复杂度（按 `StateInline` 缓存 `$` / `<` 探测与扫描区间），修复中文全角标点紧接圈码/数字/CJK 汉字/括号导致 `**...**` 与 `*...*` 失效的问题；严格豁免围栏代码、行内反引号、显式 `html preview`、HTML 标签属性、数学公式 `$...$` / `$$...$$` 与裸 URL。
+- 新增 `summarizeHtmlDiagnostics` 诊断脱敏汇总器及 `HtmlDiagnosticSummary` 类型，输出 `total`、`blockedTotal`、五大安全分类计数（`blockedTags`、`blockedEventAttrs`、`blockedUrls`、`blockedCss`、`otherBlocked`）与 `byCode`。
+
+### 安全与修复
+
+- 脱敏全链路安全拦截诊断文案（`CSS_PROPERTY_BLOCKED` 自定义属性统一为 `--*`、`HTML_EVENT_ATTR_BLOCKED`、`HTML_DUPLICATE_ID_DEDUPED`、CSS 函数/值/位置/`z-index`/`background-image` 及 `@规则` 不再回显敏感原文）；新增拦截危险 CSS 函数 `-moz-element`、`image`、`-webkit-cross-fade`。
+- 修复 `src/styles/html-base.css` 中 `@media print` 规则（零 `!important`）：`break-inside: avoid-page` 修正为 Paged.js 识别的 `break-inside: avoid; page-break-inside: avoid;`，补充 `details { page-break-inside: auto; }`，并将 `details > summary` 的 `break-after: avoid; page-break-after: avoid;` 拆写为 4 条独立选择器以兼容 `pagedjs@0.4.3` 的 `processBreaks` 逗号拆分逻辑。
+- 新增 `tests/cjk-emphasis.test.ts`（含 100KB O(n) 性能基准）并扩充 HTML 卡片白名单、嵌套 `<details>` 展开与金丝雀脱敏诊断单测（8 文件 / 56 测试全绿）。
+
 ## [0.9.0] - 2026-12-23
 
 ### 新增

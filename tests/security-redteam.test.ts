@@ -1,6 +1,11 @@
 import MarkdownIt from "markdown-it";
 import { describe, expect, it } from "vitest";
-import { markdownItHtml, renderMarkdownWithHtml, sanitizeHtmlFragment } from "../src/index.js";
+import {
+  markdownItHtml,
+  renderMarkdownWithHtml,
+  sanitizeHtmlFragment,
+  summarizeHtmlDiagnostics
+} from "../src/index.js";
 
 describe("红队安全测试与大规模性能基准（AGENTS §6.3 / U3）", () => {
   it("彻底拦截高危标签、事件属性与混淆协议", () => {
@@ -170,5 +175,88 @@ describe("红队安全测试与大规模性能基准（AGENTS §6.3 / U3）", ()
 
     expect(html.length).toBeGreaterThan(largeDoc.length * 0.5);
     expect(elapsedMs).toBeLessThan(3000);
+  });
+
+  it("确定性 HTML 卡片白名单、嵌套 details 展开与脱敏结构化诊断回归锁定", () => {
+    const md = new MarkdownIt({ html: true }).use(markdownItHtml);
+    const canaryUrl = "https://canary-secret-token-9876.invalid/p.png";
+    const canaryAttr = "oncanary_secret_attr_5432";
+    const canaryVar = "--canary-secret-var-1111";
+
+    const doc = [
+      "```html preview",
+      "<style>",
+      "@import url('" + canaryUrl + "');",
+      ".grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }",
+      ".card { border-radius: 10px; background-image: linear-gradient(135deg, #1f5463, #2c7a7b); break-inside: avoid; page-break-inside: avoid; }",
+      ".evil { position: fixed; z-index: 99999; " + canaryVar + ": red; background-image: image(a.png); background: -moz-element(#x); width: expression(alert(1)); }",
+      "</style>",
+      '<div class="grid"><div class="card" ' + canaryAttr + '="alert(1)">子卡片 A</div></div>',
+      "```",
+      "",
+      '<script>window.canary = "CANARY_SCRIPT_2222";</script>',
+      '<a href="javascript:CANARY_JS_3333">坏链</a>',
+      '<div id="dup-canary-4444">1</div><div id="dup-canary-4444">2</div>',
+      "",
+      "<details>",
+      "  <summary>外层折叠</summary>",
+      "  <details>",
+      "    <summary>内层嵌套折叠</summary>",
+      '    <p>嵌套正文</p>',
+      "  </details>",
+      "</details>"
+    ].join("\n");
+
+    const res = renderMarkdownWithHtml(doc, md, {
+      policy: { detailsMode: "expand-all" }
+    });
+
+    // 允许的卡片 CSS 与作用域前缀
+    expect(res.html).toContain('data-md-html-scope="hb-1"');
+    expect(res.html).toContain("grid-template-columns:");
+    expect(res.html).toContain("border-radius: 10px");
+    expect(res.html).toContain("linear-gradient(");
+    expect(res.html).toContain("break-inside: avoid");
+    expect(res.html).toContain("page-break-inside: avoid");
+    // 阻断的危险 CSS / HTML
+    expect(res.html).not.toContain("@import");
+    expect(res.html).not.toContain("position: fixed");
+    expect(res.html).not.toContain("99999");
+    expect(res.html).not.toContain("expression(");
+    expect(res.html).not.toContain("-moz-element");
+    expect(res.html).not.toContain("image(");
+    expect(res.html).not.toContain("<script");
+    expect(res.html).not.toContain("javascript:");
+    // 嵌套 details 内外均展开
+    expect(res.html.match(/<details open="">/gu) ?? []).toHaveLength(2);
+
+    // 脱敏诊断校验：零回显金丝雀敏感原文
+    const diagJson = JSON.stringify(res.diagnostics);
+    for (const secret of [
+      canaryUrl,
+      canaryAttr,
+      canaryVar,
+      "CANARY_SCRIPT_2222",
+      "CANARY_JS_3333",
+      "dup-canary-4444"
+    ]) {
+      expect(res.html).not.toContain(secret.replace("dup-canary-4444", "dup-canary-4444-never"));
+      expect(diagJson).not.toContain(secret);
+    }
+
+    const summary = summarizeHtmlDiagnostics(res.diagnostics);
+    expect(summary.total).toBe(res.diagnostics.length);
+    const catSum =
+      summary.categories.blockedTags +
+      summary.categories.blockedEventAttrs +
+      summary.categories.blockedUrls +
+      summary.categories.blockedCss +
+      summary.categories.otherBlocked;
+    expect(summary.blockedTotal).toBe(catSum);
+    expect(summary.categories.blockedTags).toBeGreaterThanOrEqual(1);
+    expect(summary.categories.blockedEventAttrs).toBeGreaterThanOrEqual(1);
+    expect(summary.categories.blockedUrls).toBeGreaterThanOrEqual(1);
+    expect(summary.categories.blockedCss).toBeGreaterThanOrEqual(5);
+    expect(summary.byCode["HTML_DUPLICATE_ID_DEDUPED"]).toBe(1);
   });
 });

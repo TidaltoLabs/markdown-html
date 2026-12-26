@@ -230,10 +230,11 @@ function compileNodeList(
       const atrule = node as Atrule;
       const name = atrule.name.toLowerCase();
       if (!ALLOWED_ATRULES.has(name)) {
+        const safeName = /^[a-z-]{1,32}$/u.test(name) ? `@${name}` : "CSS @规则";
         diagnostics.push({
           code: "CSS_ATRULE_BLOCKED",
           severity: "warning",
-          message: `已拦截不允许的 @${name} 规则`,
+          message: `已拦截不允许的 ${safeName}`,
           scopeId
         });
         return;

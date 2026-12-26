@@ -182,12 +182,15 @@ export const SAFE_CSS_PROPERTIES: ReadonlySet<string> = new Set([
 /** 严禁出现的危险 CSS 函数名（全部小写） */
 const FORBIDDEN_CSS_FUNCTIONS = new Set([
   "url",
+  "image",
   "image-set",
   "-webkit-image-set",
   "expression",
   "attr",
   "element",
+  "-moz-element",
   "cross-fade",
+  "-webkit-cross-fade",
   "paint",
   "src"
 ]);
@@ -210,7 +213,10 @@ const DANGEROUS_VALUE_TOKEN_PATTERN = /\b(?:javascript|vbscript|behavior|-moz-bi
 
 /** 危险 CSS 函数调用特征（用于拦截注释分割或 Unicode 转义混淆后的绕过） */
 const DANGEROUS_CSS_FUNCTION_PATTERN =
-  /(?:^|[^a-z0-9_-])(?:url|image-set|-webkit-image-set|expression|attr|element|cross-fade|paint|src)\s*\(/iu;
+  /(?:^|[^a-z0-9_-])(?:url|image|image-set|-webkit-image-set|expression|attr|element|-moz-element|cross-fade|-webkit-cross-fade|paint|src)\s*\(/iu;
+
+/** 仅允许安全短标识符作为诊断中的 CSS 属性名回显 */
+const SAFE_DIAG_PROPERTY_PATTERN = /^[a-z0-9-]{1,48}$/u;
 
 /** 外部协议特征（任何安全属性取值内均不应出现未授权远程 URL 或 data URI） */
 const DANGEROUS_PROTOCOL_PATTERN = /(?:https?:|\/\/|javascript:|vbscript:|data:)/iu;
@@ -296,13 +302,26 @@ export function validateCssDeclaration(
   const scopeId = options?.scopeId;
 
   if (!isAllowedCssProperty(prop, options?.extraAllowedStyles)) {
+    if (prop.startsWith("--")) {
+      return {
+        allowed: false,
+        diagnostic: {
+          code: "CSS_PROPERTY_BLOCKED",
+          severity: "warning",
+          message: "已拦截不允许的 CSS 自定义属性（--*）",
+          property: "--*",
+          ...(scopeId ? { scopeId } : {})
+        }
+      };
+    }
+    const safeProp = SAFE_DIAG_PROPERTY_PATTERN.test(prop) ? prop : undefined;
     return {
       allowed: false,
       diagnostic: {
         code: "CSS_PROPERTY_BLOCKED",
         severity: "warning",
-        message: `已拦截不在安全白名单内的 CSS 属性：${prop}`,
-        property: prop,
+        message: "已拦截不在安全白名单内的 CSS 属性",
+        ...(safeProp ? { property: safeProp } : {}),
         ...(scopeId ? { scopeId } : {})
       }
     };
@@ -316,14 +335,14 @@ export function validateCssDeclaration(
       return;
     }
     if (node.type === "Url") {
-      blockedReason = `CSS 属性 ${prop} 中禁止使用 url() 外部或内联资源引用`;
+      blockedReason = "已拦截 CSS 中的 url() 外部或内联资源引用";
       blockedCode = "CSS_URL_BLOCKED";
       return;
     }
     if (node.type === "Function") {
       const fnName = decodeCssEscapes(node.name).toLowerCase();
       if (FORBIDDEN_CSS_FUNCTIONS.has(fnName)) {
-        blockedReason = `CSS 属性 ${prop} 中禁止使用危险函数 ${fnName}()`;
+        blockedReason = "已拦截危险 CSS 函数声明";
         blockedCode = "CSS_FUNCTION_BLOCKED";
         return;
       }
@@ -331,7 +350,7 @@ export function validateCssDeclaration(
     if (node.type === "Raw") {
       const rawText = node.value;
       if (DANGEROUS_VALUE_TOKEN_PATTERN.test(rawText) || /url\s*\(|@import/iu.test(rawText)) {
-        blockedReason = `CSS 属性 ${prop} 包含不安全的原始表达式`;
+        blockedReason = "已拦截不安全的 CSS 声明值";
         blockedCode = "CSS_VALUE_BLOCKED";
         return;
       }
@@ -365,7 +384,7 @@ export function validateCssDeclaration(
       diagnostic: {
         code: "CSS_URL_BLOCKED",
         severity: "warning",
-        message: `CSS 属性 ${prop} 包含被拦截的危险函数、协议或混淆表达式`,
+        message: "已拦截包含 url()、外部协议或混淆表达式的 CSS 声明",
         property: prop,
         ...(scopeId ? { scopeId } : {})
       }
@@ -381,7 +400,7 @@ export function validateCssDeclaration(
         diagnostic: {
           code: "CSS_POSITION_BLOCKED",
           severity: "warning",
-          message: `已拦截定位方式 position: ${serializedValue}（仅允许 static/relative）`,
+          message: "已拦截不允许的 position 定位方式（仅允许 static/relative）",
           property: prop,
           ...(scopeId ? { scopeId } : {})
         }
@@ -399,7 +418,7 @@ export function validateCssDeclaration(
           diagnostic: {
             code: "CSS_ZINDEX_BLOCKED",
             severity: "warning",
-            message: `已拦截无效的 z-index 取值：${serializedValue}`,
+            message: "已拦截无效或越界的 z-index 声明（允许范围 -10 至 100）",
             property: prop,
             ...(scopeId ? { scopeId } : {})
           }
@@ -412,7 +431,7 @@ export function validateCssDeclaration(
           diagnostic: {
             code: "CSS_ZINDEX_BLOCKED",
             severity: "warning",
-            message: `已拦截越界 z-index: ${num}（允许范围 -10 至 100）`,
+            message: "已拦截无效或越界的 z-index 声明（允许范围 -10 至 100）",
             property: prop,
             ...(scopeId ? { scopeId } : {})
           }
@@ -445,7 +464,7 @@ export function validateCssDeclaration(
           diagnostic: {
             code: "CSS_BACKGROUND_IMAGE_BLOCKED",
             severity: "warning",
-            message: `background-image 仅允许 none 或安全 CSS 渐变函数：${serializedValue}`,
+            message: "已拦截不允许的 background-image 声明（仅允许 none 或安全 CSS 渐变函数）",
             property: prop,
             ...(scopeId ? { scopeId } : {})
           }

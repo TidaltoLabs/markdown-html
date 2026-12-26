@@ -11,6 +11,7 @@ export type {
   HtmlSanitizeExtension,
   HtmlDiagnosticSeverity,
   HtmlDiagnostic,
+  HtmlDiagnosticSummary,
   ParsedHtmlFenceInfo,
   SanitizeHtmlOptions,
   SanitizeHtmlResult,
@@ -50,6 +51,13 @@ export {
   type ExtractHtmlImageSourcesOptions,
   type ExtractHtmlImageSourcesFromMarkdownOptions
 } from "./assets/index.js";
+export {
+  cjkEmphasisPlugin,
+  markdownItCjkEmphasis,
+  isCjkEmphasisPunctuation,
+  type CjkEmphasisPluginOptions
+} from "./cjk-emphasis.js";
+export { summarizeHtmlDiagnostics } from "./diagnostics.js";
 export { markdownItHtml, renderMarkdownWithHtml } from "./plugin.js";
 export {
   DOCX_HTML_SNAPSHOT_FENCE_LANG,

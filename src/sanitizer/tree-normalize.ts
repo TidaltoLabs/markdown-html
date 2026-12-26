@@ -239,7 +239,7 @@ function deduplicateId(rawId: string, ctx: NormalizeContext): string {
   ctx.diagnostics.push({
     code: "HTML_DUPLICATE_ID_DEDUPED",
     severity: "info",
-    message: `检测到重复 id="${base}"，已重命名为 "${unique}"`,
+    message: "检测到重复 id，已自动附加唯一后缀去重",
     ...(ctx.scopeId ? { scopeId: ctx.scopeId } : {})
   });
   return unique;
@@ -365,7 +365,7 @@ function sanitizeElementAttributes(el: ElementNode, tag: string, ctx: NormalizeC
         ctx.diagnostics.push({
           code: "HTML_EVENT_ATTR_BLOCKED",
           severity: "warning",
-          message: `已拦截危险事件属性 ${name}`,
+          message: "已拦截危险事件属性（on*）",
           tag,
           ...(ctx.scopeId ? { scopeId: ctx.scopeId } : {})
         });

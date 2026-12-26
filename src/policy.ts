@@ -11,6 +11,7 @@ export const DEFAULT_HTML_RENDER_POLICY: Readonly<HtmlRenderPolicy> = Object.fre
   detailsMode: "native",
   allowScopedStyle: true,
   allowMarkdownInHtml: true,
+  fixCjkEmphasis: true,
   maxNestingDepth: 64,
   maxStyleBytes: 64 * 1024
 });
@@ -23,6 +24,7 @@ export const STRICT_PLAIN_HTML_POLICY: Readonly<HtmlRenderPolicy> = Object.freez
   detailsMode: "native",
   allowScopedStyle: false,
   allowMarkdownInHtml: false,
+  fixCjkEmphasis: true,
   maxNestingDepth: 64,
   maxStyleBytes: 0
 });
@@ -58,6 +60,8 @@ export function normalizeHtmlRenderPolicy(
     allowScopedStyle: input.allowScopedStyle ?? DEFAULT_HTML_RENDER_POLICY.allowScopedStyle,
     allowMarkdownInHtml:
       input.allowMarkdownInHtml ?? DEFAULT_HTML_RENDER_POLICY.allowMarkdownInHtml,
+    fixCjkEmphasis:
+      input.fixCjkEmphasis ?? DEFAULT_HTML_RENDER_POLICY.fixCjkEmphasis,
     maxNestingDepth,
     maxStyleBytes
   };

@@ -23,10 +23,12 @@ try {
       import { readFileSync } from "node:fs";
       import MarkdownIt from "markdown-it";
       import {
+        cjkEmphasisPlugin,
         extractHtmlImageSourcesFromMarkdown,
         markdownItHtml,
         renderMarkdownWithHtml,
-        stripHtmlToPlainText
+        stripHtmlToPlainText,
+        summarizeHtmlDiagnostics
       } from "@tidaltolabs/markdown-html";
       import { compileScopedStyle } from "@tidaltolabs/markdown-html/css";
       import { stripGitHubColorSchemeFragment } from "@tidaltolabs/markdown-html/assets";
@@ -50,6 +52,11 @@ try {
       assert.ok(!rendered.html.includes("<script"));
       assert.ok(rendered.html.includes('data-md-html-scope="hb-1"'));
       assert.ok(rendered.html.includes('[data-paging-document],[data-id="write"]'));
+      assert.equal(typeof cjkEmphasisPlugin, "function");
+      const cjkRendered = renderMarkdownWithHtml("**建议关注优先级：**① 重点人群", md);
+      assert.ok(cjkRendered.html.includes("<strong>建议关注优先级：</strong>① 重点人群"));
+      const diagSummary = summarizeHtmlDiagnostics(rendered.diagnostics);
+      assert.equal(typeof diagSummary.blockedTotal, "number");
 
       const cssResult = compileScopedStyle(".x { color: red; }", "hb-1");
       assert.ok(cssResult.css.includes(".md-html-block"));
