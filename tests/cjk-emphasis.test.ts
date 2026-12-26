@@ -163,7 +163,7 @@ describe("CommonMark §6.2 CJK 强调修复插件（cjkEmphasisPlugin）", () =>
     expect(bareRes.html).toContain("<strong>建议关注优先级：</strong>① 重点人群");
   });
 
-  it("大规模重复星号与标点输入保持 O(n) 线性耗时（< 200ms）", () => {
+  it("大规模重复星号与标点输入保持 O(n) 线性耗时（< 1500ms）", () => {
     const md = new MarkdownIt({ html: true }).use(cjkEmphasisPlugin);
     const largeInput = "**提示：**① ".repeat(10_000); // > 100KB
     const started = performance.now();
@@ -171,6 +171,7 @@ describe("CommonMark §6.2 CJK 强调修复插件（cjkEmphasisPlugin）", () =>
     const elapsedMs = performance.now() - started;
 
     expect(out.length).toBeGreaterThan(largeInput.length);
-    expect(elapsedMs).toBeLessThan(200);
+    // 兼顾 CI runner 开启 v8 coverage 时的耗时开销，同时拦截 O(n²) 退化
+    expect(elapsedMs).toBeLessThan(1500);
   });
 });
